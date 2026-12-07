@@ -93,12 +93,14 @@ function expiredPurge(g,N,P,today){
 // Post-deadline registration: teams file next season's contracts and the sheet grows fast. Accept a jump when the sheet stamp
 // moved and the added rows are (almost) all live contracts with a future end date; anything else still needs a human.
 function freshSignings(g,N,P,today){
+  freshSignings.last='';
   const key=(T,r)=>{const t=T[r[0]];return t&&t[0]===g?t[2]+'|'+r[1]:null};
   const pk=new Set(P.GCD_ROWS.map(r=>key(P.GCD_TEAMS,r)).filter(Boolean));
   const added=N.rows.filter(r=>{const k=key(N.teams,r);return k&&!pk.has(k)});
   if(added.length<1)return false;
   const y=+today.slice(0,4),live=e=>!!e&&(/^W\d{4}$/.test(e)?+e.slice(1)>=y:e>today);
-  const bad=added.filter(r=>!r[1]||!live(r[3])).length;
+  const badRows=added.filter(r=>!r[1]||!live(r[3])),bad=badRows.length;
+  freshSignings.last=`${added.length} added, ${bad} without a future end date (e.g. ${badRows.slice(0,6).map(r=>r[1]+':'+(r[3]||'none')).join(', ')})`;
   return bad<=Math.max(3,Math.round(0.1*added.length));
 }
 function checks(N,P){
@@ -117,7 +119,7 @@ function checks(N,P){
       let msg=null;
       if(ch<0&&expiredPurge(g,N,P,new Date().toISOString().slice(0,10))){w.push(`${g}: ${a} -> ${b} rows (${pct}); accepted as an expired-contract purge (removed rows have all ended)`);continue}
       if(!moved)msg=`${g}: ${a} -> ${b} rows (${pct}) but the sheet's own last-updated stamp did not move (${sheetNew}). Looks like a partial or malformed fetch`;
-      else if(ch<-CAP_DROP||ch>CAP_GROW)msg=`${g}: ${a} -> ${b} rows (${pct}) is beyond what is accepted automatically, even though the sheet stamp moved (${sheetOld} -> ${sheetNew}). Needs a human look`;
+      else if(ch<-CAP_DROP||ch>CAP_GROW)msg=`${g}: ${a} -> ${b} rows (${pct}) is beyond what is accepted automatically, even though the sheet stamp moved (${sheetOld} -> ${sheetNew}). Needs a human look${freshSignings.last?' ['+freshSignings.last+']':''}`;
       if(msg){if(FORCE)w.push('FORCED, accepted anyway: '+msg);else ov.push(msg)}
       else w.push(`${g}: ${a} -> ${b} rows (${pct}); accepted because the sheet stamp moved (${sheetOld} -> ${sheetNew})`);
     }
