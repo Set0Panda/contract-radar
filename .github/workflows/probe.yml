@@ -1,0 +1,26 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 24}
+      - run: |
+          mkdir -p /tmp/new && cp *.js /tmp/new/ 2>/dev/null; cp data.js /tmp/old.js
+          node scripts/refresh.js --out /tmp/new --force 2>&1 | tail -5 || true
+          python3 - <<'PY'
+          import re,json,collections
+          def load(p):
+              s=open(p).read()
+              return json.loads(re.search(r"GCD_TEAMS = (\[.*?\]);",s,re.S).group(1)),json.loads(re.search(r"GCD_ROWS = (\[.*?\]);",s,re.S).group(1))
+          To,Ro=load('/tmp/old.js'); Tn,Rn=load('/tmp/new/data.js')
+          o=[(To[r[0]][2],r[1],r[2],r[3]) for r in Ro if To[r[0]][0]=='KR']; n=[(Tn[r[0]][2],r[1],r[2],r[3]) for r in Rn if Tn[r[0]][0]=='KR']
+          print('old',len(o),'new',len(n))
+          ok={(a,b) for a,b,c,d in o}
+          add=[x for x in n if (x[0],x[1]) not in ok]
+          print('added',len(add)); print(collections.Counter(x[3][:7] if x[3] else 'none' for x in add))
+          print('teams',collections.Counter(x[0] for x in add))
+          print('sample',add[:25])
+          PY
